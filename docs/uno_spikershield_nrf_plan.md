@@ -208,6 +208,8 @@ The full guide is in **`matlab_ACQ_CA/README.md`**. In short:
     slider), latched until A3 relaxes.
   - `map_continuous`: always FWD; A2 alone → +LEFT, A3 alone → +RIGHT, both → straight. On/off
     hysteresis; arms only once both muscles are relaxed, and disarms (E-STOP) after any stop.
+  - `map_speed_only` (one-channel mode, chosen at startup): the one muscle flexed → FWD, relaxed →
+    SLOW; no steering. Calibration then records only that muscle.
 - **Session logs:** every drive saves raw EMG and one row per command sent to `matlab_ACQ_CA/car_trials/`.
 - **Drive window:** EMG and controller plots, Kirby's sliders, an activation-level slider, and an
   **E-STOP button/spacebar** that stays stopped until RESUME. LIVE mode starts stopped.

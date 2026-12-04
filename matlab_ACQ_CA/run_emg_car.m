@@ -9,10 +9,11 @@ function run_emg_car(unoPort, nanoPort)
 %
 %   Steps (menus in the Command Window):
 %     1. View signals (optional): check the electrode hookup
-%     2. Calibration: new, load saved, or revise saved (Kirby's Sections 1A/1B)
-%     3. Pick the controller and the mapping
-%     4. Drive: dry run (only E-STOP is sent) or LIVE. Close the drive window to stop.
-%     5. Then: drive again, change controller/mapping, recalibrate, view signals, or quit
+%     2. Channels in use: both (Enter), or one channel only (one muscle, speed only, no steering)
+%     3. Calibration: new, load saved, or revise saved (Kirby's Sections 1A/1B), for those channels
+%     4. Pick the controller and the mapping (one channel: the mappings in MAPPINGS_ONE)
+%     5. Drive: dry run (only E-STOP is sent) or LIVE. Close the drive window to stop.
+%     6. Then: drive again, change controller/mapping, recalibrate, view signals, or quit
 %   The ports stay open the whole time, so the Uno only resets once.
 %   Leaving by any route (quit, error, Ctrl+C) sends E-STOP and closes both ports.
 %
@@ -21,6 +22,7 @@ function run_emg_car(unoPort, nanoPort)
 CONTROLLERS = ["control03b", "control01", "control04", "control03b_car"];    % see run_controller.m
 MAPPINGS    = ["map_go_brake", "map_prop_go_brake", "map_steer", "map_go_right", "map_go_left_right", ...
                "map_continuous"];                                              % files in mappings/
+MAPPINGS_ONE = "map_speed_only";      % offered when only one channel is in use (add more as ["a", "b"])
 SUBJECT     = "S01";   % names the session logs in car_trials/ (<SUBJECT>_T<drive #>_<time>.mat)
 
 UNO_BAUD  = 250000;   % full_2_channel_wireless_ctrl_alg.ino
@@ -51,9 +53,11 @@ check_boards(uno, nano, unoPort, nanoPort);
 if ask_yes_no('View live signals first to check the electrode hookup?', false)
     view_signals(uno);
 end
-calibration = calibrate_until_valid(uno);
+channels = choose_channels();
+calibration = calibrate_until_valid(uno, channels);
 controller = choose('Controller', CONTROLLERS, CONTROLLERS(1));
-mapping = choose('Mapping', MAPPINGS, MAPPINGS(1));
+mapList = mappings_for(channels, MAPPINGS, MAPPINGS_ONE);
+mapping = choose('Mapping', mapList, mapList(1));
 
 nDrives = 0;
 while true
@@ -63,10 +67,10 @@ while true
     end
     nDrives = nDrives + 1;
     emg_ctrl_bridge(uno, nano, calibration, controller, mapping, dryRun, ...
-        struct('subject', SUBJECT, 'trial', nDrives));
+        struct('subject', SUBJECT, 'trial', nDrives, 'channels', channels));
 
     fprintf('\nNext:\n  1 - Drive again (same settings)\n  2 - Change controller / mapping\n');
-    fprintf('  3 - Recalibrate (new / load / revise)\n  4 - View live signals\n  5 - Quit\n');
+    fprintf('  3 - Recalibrate (also change channels)\n  4 - View live signals\n  5 - Quit\n');
     next = input('Choose (1-5): ');
     if ~isscalar(next)
         next = 1;
@@ -74,9 +78,15 @@ while true
     switch next
         case 2
             controller = choose('Controller', CONTROLLERS, controller);
-            mapping = choose('Mapping', MAPPINGS, mapping);
+            mapping = choose('Mapping', mapList, mapping);
         case 3
-            calibration = calibrate_until_valid(uno);
+            newChannels = choose_channels();
+            calibration = calibrate_until_valid(uno, newChannels);
+            if ~isequal(newChannels, channels)
+                channels = newChannels;
+                mapList = mappings_for(channels, MAPPINGS, MAPPINGS_ONE);
+                mapping = choose('Mapping', mapList, mapList(1));
+            end
         case 4
             view_signals(uno);
         case 5
@@ -112,15 +122,44 @@ flush(uno);
 end
 
 
-function calibration = calibrate_until_valid(uno)
-% Kirby's Section 2 check: contraction RMS must be finite and above rest RMS on both channels
+function calibration = calibrate_until_valid(uno, channels)
+% Kirby's Section 2 check: contraction RMS must be finite and above rest RMS on the channels in use
 while true
-    calibration = emg_calibrate(uno);
-    ok = all(isfinite(calibration.mean_contr_rms)) && all(calibration.mean_contr_rms > calibration.rest_rms);
+    calibration = emg_calibrate(uno, [], channels);
+    contr = calibration.mean_contr_rms(channels);
+    ok = all(isfinite(contr)) && all(contr > calibration.rest_rms(channels));
     if ok
         return
     end
-    warning('Invalid calibration (a channel has no usable contractions). Please calibrate again.');
+    bad = channels(~(isfinite(contr) & contr > calibration.rest_rms(channels)));
+    warning('Invalid calibration: channel %s has no usable contractions. Please calibrate again.', ...
+        strjoin(string(bad), ' and '));
+end
+end
+
+
+function channels = choose_channels()
+fprintf('\nChannels in use:\n  1 - Both (Enter)\n  2 - Channel 1 only (A2): one muscle, speed only\n');
+fprintf('  3 - Channel 2 only (A3): one muscle, speed only\n');
+choice = input('Choose (1-3, Enter = both): ');
+options = {[1 2], 1, 2};
+if ~(isscalar(choice) && ismember(choice, 1:3))
+    choice = 1;
+end
+channels = options{choice};
+if isscalar(channels)
+    fprintf('Channels: channel %d only\n', channels);
+else
+    fprintf('Channels: both\n');
+end
+end
+
+
+function list = mappings_for(channels, mappings, mappingsOne)
+if isscalar(channels)
+    list = mappingsOne;
+else
+    list = mappings;
 end
 end
 

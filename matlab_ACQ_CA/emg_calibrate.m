@@ -1,7 +1,12 @@
-function calibration = emg_calibrate(uno, mode)
+function calibration = emg_calibrate(uno, mode, channels)
 %EMG_CALIBRATE  Calibrate a user: new, load saved, or revise saved. Returns the calibration struct.
 %   calibration = emg_calibrate(uno)            % asks: 1 = new, 2 = load, 3 = revise
 %   calibration = emg_calibrate(uno, "new")     % or "load" / "revise"
+%   calibration = emg_calibrate(uno, mode, channels)   % channels in use: [1 2] (default), 1 or 2
+%
+%   One channel (channels = 1 or 2): only that channel's contractions are recorded, reviewed and
+%   offered for redo. The other channel's values stay NaN (Kirby's original script won't accept
+%   such a file; this code and its one-channel mode will). calibration.channels records which.
 %
 %   Kirby's Sections 1A (calibration) and 1B (revise saved calibration) from
 %   final_project-2channel-original.m, as one function. Same recording protocol, same math
@@ -16,6 +21,9 @@ function calibration = emg_calibrate(uno, mode)
 %
 %   uno : open serialport to the Uno (not used for "load"; pass [] then)
 
+if nargin < 3 || isempty(channels)
+    channels = [1 2];
+end
 if nargin < 2 || isempty(mode)
     fprintf('\nCalibration:\n  1 - New calibration\n  2 - Load saved calibration\n  3 - Revise saved calibration\n');
     choice = input('Choose (1-3): ');
@@ -28,11 +36,11 @@ folder = fullfile(fileparts(mfilename('fullpath')), 'saved_data');
 
 switch string(mode)
     case "new"
-        calibration = new_calibration(uno, folder);
+        calibration = new_calibration(uno, folder, channels);
     case "load"
         calibration = load_calibration(folder);
     case "revise"
-        calibration = revise_calibration(uno, folder);
+        calibration = revise_calibration(uno, folder, channels);
     otherwise
         error('Unknown mode "%s". Use "new", "load" or "revise".', mode);
 end
@@ -42,7 +50,7 @@ end
 
 
 %% ---------------- Section 1A: new calibration ----------------
-function calibration = new_calibration(uno, folder)
+function calibration = new_calibration(uno, folder, channels)
 fs = 1000;
 
 % Select number of contractions
@@ -73,21 +81,22 @@ calibration.snr = cell(1, 2);
 calibration.mean_snr = nan(1, 2);
 calibration.std_snr = nan(1, 2);
 calibration.n_detected = zeros(1, 2);
+calibration.channels = channels;
 
 % Record Contractions and Review Results
-channels_to_record = 1:2;
+channels_to_record = channels;
 accepted = false;
 while ~accepted
     for ch = channels_to_record
         [calibration.raw_fist{ch}, live] = record_contractions(uno, live, ch, n_contractions);
     end
-    for ch = 1:2
+    for ch = channels
         calibration = compute_calibration_channel(calibration, ch);
     end
 
     review_fig = show_review(calibration);
     print_review(calibration);
-    switch review_menu()
+    switch review_menu(channels)
         case 1
             channels_to_record = 1;
         case 2
@@ -130,7 +139,7 @@ end
 
 
 %% ---------------- Section 1B: revise saved calibration ----------------
-function calibration = revise_calibration(uno, folder)
+function calibration = revise_calibration(uno, folder, channels)
 [file, path] = uigetfile(fullfile(folder, '*.mat'), 'Select calibration to revise');
 assert(~isequal(file, 0), 'No file selected.');
 loaded = load(fullfile(path, file));
@@ -155,10 +164,10 @@ accepted = false;
 while ~accepted
     review_fig = show_review(calibration);
     print_review(calibration);
-    choice_review = review_menu();
+    choice_review = review_menu(channels);
 
     if ismember(choice_review, 1:3)
-        channels = {1, 2, 1:2};
+        redo = {1, 2, 1:2};
         if isgraphics(review_fig)
             close(review_fig);
         end
@@ -166,14 +175,15 @@ while ~accepted
             live = live_emg_plot('Live Calibration EMG');
             closeLive = onCleanup(@() close_if_open(live.fig));   % replaces the empty one
         end
-        for ch = channels{choice_review}
+        for ch = redo{choice_review}
             fprintf('\nRedoing Channel %d\n', ch);
             [calibration.raw_fist{ch}, live] = record_contractions(uno, live, ch, calibration.n_requested);
             calibration = compute_calibration_channel(calibration, ch);
         end
+        calibration.channels = calibrated_channels(calibration);
 
     elseif choice_review == 4
-        if any(~isfinite(calibration.mean_contr_rms))
+        if any(~isfinite(calibration.mean_contr_rms(channels)))
             disp('Invalid calibration values. Repeat affected trials.');
             close_if_open(review_fig);
             continue
@@ -217,7 +227,7 @@ end
 function review_fig = show_review(calibration)
 % Raw EMG and moving RMS with threshold, per channel
 review_fig = figure('Name', 'Calibration Review', 'NumberTitle', 'off');
-for ch = 1:2
+for ch = calibrated_channels(calibration)
     signal = calibration.raw_fist{ch}(:, ch);
     t = (0:numel(signal)-1) / calibration.fs;
 
@@ -245,7 +255,7 @@ end
 
 function print_review(calibration)
 fprintf('\n========== CALIBRATION REVIEW ==========\n');
-for ch = 1:2
+for ch = calibrated_channels(calibration)
     fprintf('\nChannel %d\n', ch);
     fprintf('----------------------------------------\n');
     fprintf('Contractions requested: %d\n', calibration.n_requested);
@@ -259,8 +269,22 @@ fprintf('\n========================================\n');
 end
 
 
-function choice = review_menu()
+function choice = review_menu(channels)
+% Returns 1 = redo channel 1, 2 = redo channel 2, 3 = redo both, 4 = accept, 0 = invalid
 fprintf('\n--- REVIEW CALIBRATION ---\n');
+if isscalar(channels)
+    % One channel in use: only offer that one (answers are translated to the codes above)
+    fprintf('1 - Redo Channel %d\n', channels);
+    fprintf('2 - Accept and Save\n');
+    choice = input('Choose an option (1-2): ');
+    codes = [channels 4];
+    if isscalar(choice) && ismember(choice, 1:2)
+        choice = codes(choice);
+    else
+        choice = 0;
+    end
+    return
+end
 fprintf('1 - Redo Channel 1\n');
 fprintf('2 - Redo Channel 2\n');
 fprintf('3 - Redo Both Channels\n');
@@ -269,6 +293,13 @@ choice = input('Choose an option (1-4): ');
 if ~isscalar(choice)
     choice = 0;
 end
+end
+
+
+function chans = calibrated_channels(calibration)
+% Channels that have a contraction recording (both, for every two-channel calibration)
+chans = find(cellfun(@(d) ~isempty(d), calibration.raw_fist));
+chans = chans(:).';
 end
 
 
@@ -307,7 +338,7 @@ fprintf('\n========== FINAL CALIBRATION RESULTS ==========\n');
 if isfield(calibration, 'name')
     fprintf('Calibration: %s\n', calibration.name);
 end
-for ch = 1:2
+for ch = calibrated_channels(calibration)
     fprintf('\nChannel %d:\n', ch);
     if isfield(calibration, 'n_requested')
         fprintf('Contractions requested: %d\n', calibration.n_requested);

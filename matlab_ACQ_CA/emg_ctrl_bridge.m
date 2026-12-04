@@ -4,6 +4,10 @@ function emg_ctrl_bridge(uno, nano, calibration, controllerName, mappingName, dr
 %   emg_ctrl_bridge(..., opts)   optional: opts.plotPeriod = seconds between redraws (default 0.1)
 %                                          opts.subject, opts.trial = names the session log (below)
 %                                          opts.logFolder = where logs go (default matlab_ACQ_CA/car_trials)
+%                                          opts.channels = channels in use: [1 2] (default), 1 or 2.
+%                                            One channel: only it runs the controller, its sliders
+%                                            are the only ones enabled, and settings.channel tells
+%                                            the mapping which one it is (map_speed_only).
 %
 %   Session log (LOG_SESSIONS below): when the window closes (or on an error) one .mat file is saved,
 %   <subject>_T<trial>_<date_time>.mat, with the raw ADC counts, one row per command sent, the
@@ -58,13 +62,19 @@ if nargin >= 7
     if isfield(opts, 'trial'),     logInfo.trial = opts.trial;             end
     if isfield(opts, 'logFolder'), logInfo.folder = opts.logFolder;       end
 end
+channels = [1 2];   % channels in use; one channel = speed-only mappings (opts.channels = 1 or 2)
+if nargin >= 7 && isfield(opts, 'channels')
+    channels = opts.channels;
+end
+logInfo.channels = channels;
 
 % Must match the KEY_xxx defines in stm_car_proj/Demos/full_drive_demo.c
 KEY = struct('FWD', 1, 'SLOW', 2, 'LEFT', 4, 'RIGHT', 8, 'ESTOP', 16);
 
 %% ---------------- Checks ----------------
 assert(calibration.n_channels == 2, 'Two-channel calibration required.');
-assert(all(isfinite(calibration.mean_contr_rms)) && all(calibration.mean_contr_rms > calibration.rest_rms), ...
+assert(all(isfinite(calibration.mean_contr_rms(channels))) && ...
+    all(calibration.mean_contr_rms(channels) > calibration.rest_rms(channels)), ...
     'Invalid contraction RMS. Repeat calibration.');
 mapFn = str2func(mappingName);
 window = calibration.window;
@@ -76,6 +86,9 @@ if dryRun
     modeText = 'DRY RUN (only E-STOP is sent)';
 else
     modeText = 'LIVE';
+end
+if isscalar(channels)
+    modeText = sprintf('%s | channel %d only', modeText, channels);
 end
 fprintf('\nDriving: %s | controller %s | mapping %s | calibration %s\n', modeText, controllerName, mappingName, calName);
 fprintf('Close the drive window to stop.\n');
@@ -97,7 +110,8 @@ ctrlHist = nan(nCtrl, 2);
 %% ---------------- Window ----------------
 emgPlotIdx = EMG_PLOT_STEP:EMG_PLOT_STEP:nEmg;
 ui = build_window(controllerName, mappingName, LEVEL_START, LEVEL2_START, any(mappingName == USES_LEVEL2), ...
-    SENSITIVITY_START, SPEED_START, BASELINE_START, (emgPlotIdx - nEmg) / FS, (-nCtrl+1:0) * CTRL_PERIOD_S);
+    SENSITIVITY_START, SPEED_START, BASELINE_START, (emgPlotIdx - nEmg) / FS, (-nCtrl+1:0) * CTRL_PERIOD_S, ...
+    channels);
 fig = ui.fig;
 setappdata(fig, 'estop', ~dryRun);      % LIVE starts stopped: click RESUME to drive
 drawnow;                                % first (slowest) draw happens here, before any commands are timed
@@ -168,11 +182,13 @@ while isgraphics(fig)
                 pending = zeros(0, 2);
                 if nTotal >= window
                     sliders = read_sliders(ui);
-                    for ch = 1:2
+                    for ch = channels   % an unused channel keeps 0 (it may have no calibration)
                         values(ch) = run_controller(controllerName, buffers(ch), ch, calibration, sliders);
                     end
                 end
-                ctrlHist = shift_in(ctrlHist, values);
+                plotValues = values;
+                plotValues(setdiff(1:2, channels)) = NaN;   % unused channel: no trace
+                ctrlHist = shift_in(ctrlHist, plotValues);
             end
         end
 
@@ -190,6 +206,9 @@ while isgraphics(fig)
             settings.level = ui.level.Value;
             settings.level2 = ui.level2.Value;
             settings.stopped = latched || noData;   % only map_continuous reads this (disarms)
+            if isscalar(channels)
+                settings.channel = channels;         % one-channel mappings (map_speed_only) read this
+            end
             [cmd, mapState] = mapFn(values, settings, mapState, KEY);
             mapCmd = cmd;
             if latched || noData
@@ -266,6 +285,7 @@ try
     end
     subject = regexprep(char(logInfo.subject), '[^a-zA-Z0-9_-]', '_');
     trial = logInfo.trial;
+    channels = logInfo.channels;
     stamp = char(datetime('now', 'Format', 'yyyyMMdd_HHmmss'));
     file = fullfile(logInfo.folder, sprintf('%s_T%02d_%s.mat', subject, trial, stamp));
     raw_adc = vertcat(rawBlocks{:});        % N x 2 ADC counts (A2 A3), as received
@@ -276,7 +296,7 @@ try
         errReport = getReport(err, 'extended', 'hyperlinks', 'off');
     end
     save(file, 'raw_adc', 'host_time', 'cmdLog', 'columns', 'calibration', 'controller', 'mapping', ...
-        'dryRun', 'subject', 'trial', 'duration_s', 'maxGap', 'errReport');
+        'dryRun', 'subject', 'trial', 'channels', 'duration_s', 'maxGap', 'errReport');
     fprintf('Session log saved: %s\n', file);
 catch saveErr
     warning('emg_ctrl_bridge:log', 'Could not save the session log (%s).', saveErr.message);
@@ -286,7 +306,7 @@ end
 
 %% =====================================================================================
 function ui = build_window(controllerName, mappingName, levelStart, level2Start, usesLevel2, ...
-    sensStart, speedStart, baseStart, tEmg, tCtrl)
+    sensStart, speedStart, baseStart, tEmg, tCtrl, channels)
 ui.fig = figure('Name', sprintf('EMG car: %s + %s', controllerName, mappingName), 'NumberTitle', 'off', ...
     'Position', [100 80 900 760]);
 
@@ -337,7 +357,7 @@ for ch = 1:2
         uicontrol(ui.fig, 'Style', 'text', 'String', names{p}, 'Units', 'normalized', 'Position', [x y 0.14 0.03]);
         ui.dials(ch, p) = uicontrol(ui.fig, 'Style', 'slider', 'Min', limits(p, 1), 'Max', limits(p, 2), ...
             'Value', initial(ch, p), 'Units', 'normalized', 'Position', [x+0.14 y 0.24 0.03], ...
-            'Enable', onOff{enabled(p) + 1}, 'KeyPressFcn', estopKey);
+            'Enable', onOff{(enabled(p) && ismember(ch, channels)) + 1}, 'KeyPressFcn', estopKey);
         ui.readouts(ch, p) = uicontrol(ui.fig, 'Style', 'text', 'String', sprintf('%.2f', initial(ch, p)), ...
             'Units', 'normalized', 'Position', [x+0.39 y 0.06 0.03]);
     end

@@ -27,16 +27,18 @@ Uno (A2, A3) --USB--> parse -> volts -> Kirby's controller (0..1 per channel) ->
    ```
 4. Follow the menus in the Command Window:
    1. **View live signals?** Optional; checks the electrode hookup.
-   2. **Calibration:**
-      - 1 = new, which records 5 s of rest, then N × (2 s contract, 2 s relax) per channel, shows the
-        review plots and lets you redo channels.
+   2. **Channels in use:** press Enter for both. Or pick channel 1 only / channel 2 only for
+      one-muscle speed control (see "One-channel speed control" below).
+   3. **Calibration:**
+      - 1 = new, which records 5 s of rest, then N × (2 s contract, 2 s relax) per channel in use,
+        shows the review plots and lets you redo channels.
       - 2 = load a saved one.
       - 3 = revise a saved one.
-   3. **Controller** and **mapping**: press Enter for the defaults.
-   4. **Drive LIVE?** Answer `n` first for a **dry run**: everything runs and is plotted, but only
+   4. **Controller** and **mapping**: press Enter for the defaults.
+   5. **Drive LIVE?** Answer `n` first for a **dry run**: everything runs and is plotted, but only
       E-STOP is sent.
-   5. Close the drive window to stop. Then choose: drive again, change controller or mapping,
-      recalibrate, view signals, or quit.
+   6. Close the drive window to stop. Then choose: drive again, change controller or mapping,
+      recalibrate (this also lets you change the channels in use), view signals, or quit.
 
 ### The drive window
 - **Top plot:** raw EMG in volts, last 5 s.
@@ -69,6 +71,7 @@ Uno (A2, A3) --USB--> parse -> volts -> Kirby's controller (0..1 per channel) ->
 | `control03b_car.m` | Partner's continuous-control controller, copied unchanged from `continuous_matlab_code/` | New |
 | `continuous_matlab_code/` | **Partner's continuous-control package, unchanged, for reference only** (see below) | |
 | `test_map_continuous.m` | Offline test of `map_continuous` and `control03b_car` (no boards needed) | New |
+| `test_map_speed_only.m` | Offline test of `map_speed_only` (no boards needed) | New |
 | `saved_data/` | Calibration `.mat` files (not in git: they are recordings of a person) | Same format as his `saved_data` |
 | `car_trials/` | Session logs, one `.mat` per drive (not in git, same reason) | New |
 
@@ -139,6 +142,24 @@ so it can only turn right).
   until both muscles relax.
 - Works with any controller; `control03b_car` is the partner's pairing.
 
+## One-channel speed control
+
+For driving with one muscle: flexed = speed up, relaxed = slow down to 0, no steering.
+
+1. At **Channels in use**, pick **2 - channel 1 only (A2)** or **3 - channel 2 only (A3)**.
+2. **Calibration** records rest, then contractions for that channel only. The review offers
+   "Redo Channel N" or "Accept and Save". A saved two-channel calibration also works: only that
+   channel's values are used. A one-channel file keeps NaN for the other channel, so Kirby's
+   original script won't load it, and it can't be used later for both channels.
+3. **Mapping:** the menu then offers only `map_speed_only`. Every controller works.
+
+| File | Channel in use | Other channel |
+|---|---|---|
+| `map_speed_only` | Above the Activation level = FWD (speed up to the STM32 limit in about 1.5 s); below = SLOW (down to 0 in about 0.75 s) | Ignored |
+
+In the drive window, the other channel's controller trace and sliders are off. Its raw EMG is still
+plotted, which helps spot hookup problems. E-STOP (button / spacebar) still stops at once.
+
 ## Session logs
 
 Each drive saves `car_trials/<SUBJECT>_T<drive #>_<date_time>.mat` when the window closes (or on an
@@ -151,7 +172,7 @@ logging off, set `LOG_SESSIONS = false` at the top of `emg_ctrl_bridge.m`.
 | `host_time` | N × 1 seconds since the drive started, when each sample's chunk arrived (not ADC time) |
 | `cmdLog`, `columns` | One row per command sent (every 50 ms): time, controller outputs, slider values, the mapping's command, the byte actually sent, E-STOP latched, no-data |
 | `calibration`, `controller`, `mapping`, `dryRun` | What the drive used |
-| `subject`, `trial`, `duration_s`, `maxGap`, `errReport` | Session info; `errReport` is empty unless the drive ended in an error |
+| `subject`, `trial`, `channels`, `duration_s`, `maxGap`, `errReport` | Session info. `channels` is `[1 2]`, `1` or `2`. `errReport` is empty unless the drive ended in an error |
 
 ## Swapping and adding
 
@@ -161,6 +182,7 @@ logging off, set `LOG_SESSIONS = false` at the top of `emg_ctrl_bridge.m`.
   CONTROLLERS = ["control03b", "control01", "control04", "control03b_car"];
   MAPPINGS    = ["map_go_brake", "map_prop_go_brake", "map_steer", "map_go_right", "map_go_left_right", ...
                  "map_continuous"];
+  MAPPINGS_ONE = "map_speed_only";     % offered when only one channel is in use
   ```
 - **New mapping:** copy `mappings/map_go_brake.m` to `mappings/map_mine.m`, keep the same inputs and
   outputs `[cmd, state] = map_mine(values, settings, state, KEY)`, and add `"map_mine"` to `MAPPINGS`.
