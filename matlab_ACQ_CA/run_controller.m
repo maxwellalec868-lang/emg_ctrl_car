@@ -6,7 +6,7 @@ function value = run_controller(name, buffer, ch, calibration, sliders)
 %   name        : "control01" | "control03b" | "control04" (files in kirby_matlab_code/, unmodified)
 %                 | "control03b_car" (partner's continuous-control version, control03b_car.m)
 %   buffer      : Kirby's buffer struct for this channel: .data (column of volts), .ptr (next index)
-%   ch          : 1 (A0) or 2 (A1)
+%   ch          : 1 (A2) or 2 (A3)
 %   calibration : struct from emg_calibrate
 %   sliders     : struct with .sensitivity, .speed, .baseline (1x2 each, Kirby's control sliders)
 %   value       : 0..1 (control04: 0 or 1)

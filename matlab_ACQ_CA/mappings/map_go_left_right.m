@@ -1,9 +1,9 @@
 function [cmd, state] = map_go_left_right(values, settings, state, KEY)
-%MAP_GO_LEFT_RIGHT  A0 = go (relaxed = slow down), A1 = steer: medium flex LEFT, strong flex RIGHT.
+%MAP_GO_LEFT_RIGHT  A2 = go (relaxed = slow down), A3 = steer: medium flex LEFT, strong flex RIGHT.
 %   [cmd, state] = map_go_left_right(values, settings, state, KEY)   (signature: see map_go_brake.m)
 %
-%   Channel 1 (A0): same as map_go_right. Active = FWD (speed up), relaxed = SLOW (slow down to 0).
-%   Channel 2 (A1): two strength levels, set by two sliders in the drive window:
+%   Channel 1 (A2): same as map_go_right. Active = FWD (speed up), relaxed = SLOW (slow down to 0).
+%   Channel 2 (A3): two strength levels, set by two sliders in the drive window:
 %     low  = "Activation level"  (settings.level)
 %     high = "Right-turn level"  (settings.level2)
 %     - at or above high              -> RIGHT at once

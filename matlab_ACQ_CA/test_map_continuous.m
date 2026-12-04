@@ -11,13 +11,13 @@ cfg = struct('level', 0.25, 'level2', 0.80, 'stopped', false);   % on 0.25, off 
 s = struct();
 [c, s] = map_continuous([0.8 0], cfg, s, KEY);  assert(c == 16, 'Starts disarmed: flexed at start -> E-STOP');
 [c, s] = map_continuous([0 0], cfg, s, KEY);    assert(c == 1 && s.armed, 'Relaxed -> arms -> FWD');
-[c, s] = map_continuous([0.8 0], cfg, s, KEY);  assert(c == 5, 'A0 only -> FWD+LEFT (0x05)');
+[c, s] = map_continuous([0.8 0], cfg, s, KEY);  assert(c == 5, 'A2 only -> FWD+LEFT (0x05)');
 [c, s] = map_continuous([0.2 0], cfg, s, KEY);  assert(c == 5, 'Hysteresis: 0.2 is above off 0.15 -> still LEFT');
 [c, s] = map_continuous([0.1 0], cfg, s, KEY);  assert(c == 1, 'Below off -> FWD');
 [c, s] = map_continuous([0.2 0], cfg, s, KEY);  assert(c == 1, 'Hysteresis: 0.2 is below on 0.25 -> stays off');
-[c, s] = map_continuous([0 0.8], cfg, s, KEY);  assert(c == 9, 'A1 only -> FWD+RIGHT (0x09)');
+[c, s] = map_continuous([0 0.8], cfg, s, KEY);  assert(c == 9, 'A3 only -> FWD+RIGHT (0x09)');
 [c, s] = map_continuous([0.8 0.8], cfg, s, KEY); assert(c == 1, 'Both -> FWD, steering cancels');
-[c, s] = map_continuous([0 0.8], cfg, s, KEY);  assert(c == 9, 'Back to A1 only -> RIGHT');
+[c, s] = map_continuous([0 0.8], cfg, s, KEY);  assert(c == 9, 'Back to A3 only -> RIGHT');
 stopped = cfg; stopped.stopped = true;
 [c, s] = map_continuous([0 0], stopped, s, KEY); assert(c == 16 && ~s.armed, 'Stopped -> disarmed');
 [c, s] = map_continuous([0.8 0], cfg, s, KEY);  assert(c == 16, 'After a stop, flexed -> stays disarmed');

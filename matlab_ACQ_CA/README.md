@@ -5,13 +5,16 @@ one of Kirby's control algorithms, turns its output into a drive command, and se
 which radios it to the car.
 
 ```
-Uno (A0, A1) --USB--> parse -> volts -> Kirby's controller (0..1 per channel) -> mapping -> 1 byte --USB--> Nano --nRF--> STM32
+Uno (A2, A3) --USB--> parse -> volts -> Kirby's controller (0..1 per channel) -> mapping -> 1 byte --USB--> Nano --nRF--> STM32
 ```
 
 ## Quick start
 
 1. Flash the boards (see `docs/uno_spikershield_nrf_plan.md`):
-   - **Uno:** `arduino_emg_acquisition/full_2_channel_wireless_ctrl_alg`
+   - **Uno:** `arduino_emg_acquisition/full_2_channel_wireless_ctrl_alg`. Reads channel 1 on **A2**
+     (top shield) and channel 2 on **A3** (bottom shield), matching the shields' channel-select
+     jumpers. Calibrations recorded before 2026-12-03 used A0/A1 with the shields the other way
+     round, so recalibrate.
    - **Nano:** `arduino_emg_acquisition/nrf_tx_drive`
    - **STM32:** `demo_full_PC_car_ctrl()`
 2. Plug both boards into the laptop. **Close every Arduino Serial Monitor.** Run the laptop on
@@ -105,7 +108,7 @@ The car takes on/off bits: FWD (speeds up while held, cruises when released), SL
 LEFT/RIGHT (steers while held, re-centres when released) and E-STOP. A channel counts as **active**
 when its controller output is above the **Activation level** slider.
 
-| File | A0 (Channel 1) | A1 (Channel 2) | Both |
+| File | A2 (Channel 1) | A3 (Channel 2) | Both |
 |---|---|---|---|
 | `map_go_brake` (default) | FWD | SLOW | SLOW (brake wins) |
 | `map_prop_go_brake` | FWD on a share of ticks = output (0.5 → half-rate acceleration) | SLOW, same idea | SLOW |
@@ -122,7 +125,7 @@ so it can only turn right).
 
 `map_continuous` is the partner's continuous-control scheme:
 
-| | A0 only | A1 only | Both | Neither |
+| | A2 only | A3 only | Both | Neither |
 |---|---|---|---|---|
 | Armed | FWD+LEFT | FWD+RIGHT | FWD (steering cancels) | FWD |
 | Not armed | E-STOP | E-STOP | E-STOP | E-STOP |
@@ -144,7 +147,7 @@ logging off, set `LOG_SESSIONS = false` at the top of `emg_ctrl_bridge.m`.
 
 | Variable | Contents |
 |---|---|
-| `raw_adc` | N × 2 raw ADC counts (A0, A1), every sample received |
+| `raw_adc` | N × 2 raw ADC counts (A2, A3), every sample received |
 | `host_time` | N × 1 seconds since the drive started, when each sample's chunk arrived (not ADC time) |
 | `cmdLog`, `columns` | One row per command sent (every 50 ms): time, controller outputs, slider values, the mapping's command, the byte actually sent, E-STOP latched, no-data |
 | `calibration`, `controller`, `mapping`, `dryRun` | What the drive used |
@@ -184,14 +187,14 @@ synthetic EMG in real time and record every byte sent:
 - All three mappings.
 - Full drive sessions:
   - Dry run sends only E-STOP; LIVE starts stopped until RESUME.
-  - A0 burst → FWD, A1 burst → SLOW, steer mapping LEFT/RIGHT/FWD, proportional mapping in between.
+  - A2 burst → FWD, A3 burst → SLOW, steer mapping LEFT/RIGHT/FWD, proportional mapping in between.
   - E-STOP button, auto-stop when the Uno goes quiet, and E-STOP ×5 on close.
   - Commands about every 50 ms.
 - Continuous control and session logs (simulated Uno and Nano, R2026a):
   - `test_map_continuous.m` passes. Kirby's three controllers give identical outputs through the
     updated `run_controller.m`.
-  - `control03b_car` + `map_continuous`: FWD once relaxed, FWD+LEFT on an A0 burst, FWD+RIGHT on A1,
-    FWD with both. `map_go_brake` still FWD on A0, SLOW on A1.
+  - `control03b_car` + `map_continuous`: FWD once relaxed, FWD+LEFT on an A2 burst, FWD+RIGHT on A3,
+    FWD with both. `map_go_brake` still FWD on A2, SLOW on A3.
   - The log file's `sent_byte` column matches every byte written to the Nano. E-STOP ×5 on close.
 
 Still to do on the real hardware: calibration prompts and dialogs, slider and button feel, and

@@ -1,9 +1,9 @@
 function [cmd, state] = map_go_right(values, settings, state, KEY)
-%MAP_GO_RIGHT  A0 = go (relaxed = slow down), A1 = steer right (relaxed = back to straight).
+%MAP_GO_RIGHT  A2 = go (relaxed = slow down), A3 = steer right (relaxed = back to straight).
 %   [cmd, state] = map_go_right(values, settings, state, KEY)   (signature: see map_go_brake.m)
 %
-%   Channel 1 (A0): active = FWD (speed up), relaxed = SLOW (slow down to 0). The car never cruises.
-%   Channel 2 (A1): active = RIGHT (wheels turn further right), relaxed = no steering bit, so the
+%   Channel 1 (A2): active = FWD (speed up), relaxed = SLOW (slow down to 0). The car never cruises.
+%   Channel 2 (A3): active = RIGHT (wheels turn further right), relaxed = no steering bit, so the
 %                   STM32 eases the wheels back to centre. There is no left turn in this mapping.
 %   Both active = FWD+RIGHT: the STM32 handles speed and steering bits independently.
 %

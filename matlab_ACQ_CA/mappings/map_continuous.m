@@ -1,5 +1,5 @@
 function [cmd, state] = map_continuous(values, settings, state, KEY)
-%MAP_CONTINUOUS  Always drive forward; A0 alone = steer left, A1 alone = steer right.
+%MAP_CONTINUOUS  Always drive forward; A2 alone = steer left, A3 alone = steer right.
 %   [cmd, state] = map_continuous(values, settings, state, KEY)   (signature: see map_go_brake.m)
 %
 %   The partner's "continuous control" command scheme (continuous_matlab_code/emg_car_command.m),
@@ -7,7 +7,7 @@ function [cmd, state] = map_continuous(values, settings, state, KEY)
 %
 %   Armed:
 %     neither active -> FWD          both active -> FWD (co-contraction cancels steering)
-%     A0 only        -> FWD+LEFT     A1 only     -> FWD+RIGHT
+%     A2 only        -> FWD+LEFT     A3 only     -> FWD+RIGHT
 %   Disarmed -> E-STOP. A drive session starts disarmed. It arms on the first tick where both
 %   channels are at or below the off level (both muscles relaxed), so the car never starts moving
 %   while a muscle is already flexed. It disarms again whenever the bridge is stopped

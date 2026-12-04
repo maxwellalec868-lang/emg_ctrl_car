@@ -13,7 +13,7 @@ USB to the laptop, no wires between them; see [docs/uno_spikershield_nrf_plan.md
 
 | File | What it does |
 |---|---|
-| [full_2_channel_wireless_ctrl_alg.ino](full_2_channel_wireless_ctrl_alg/full_2_channel_wireless_ctrl_alg.ino) | **Uno:** samples A0/A1 at 1 kHz, streams `"%04d %04d"` lines over USB at 250000 baud |
+| [full_2_channel_wireless_ctrl_alg.ino](full_2_channel_wireless_ctrl_alg/full_2_channel_wireless_ctrl_alg.ino) | **Uno:** samples A2/A3 at 1 kHz, streams `"%04d %04d"` lines over USB at 250000 baud |
 | [matlab_ACQ_CA/](../matlab_ACQ_CA/README.md) | **MATLAB:** `run_emg_car("COM_uno", "COM_nano")` calibrates the user, runs Kirby's controller, maps it to drive commands and sends them to the Nano, with a live drive window and E-STOP. See its README |
 | [usb_flow_test/](usb_flow_test/usb_flow_test.m) | **Test only, no radio:** `uno_usb_counter` (Uno) + `nano_usb_echo` (Nano) + `usb_flow_test.m` check that data flows Uno → MATLAB → Nano with no lost or corrupted bytes. Prints PASS/FAIL |
 | [spikershield-interface-three-channel](spikershield-interface-three-channel.ino) | **Uno:** original 3-channel acquisition (A0–A2) for the MATLAB live plot |

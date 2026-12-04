@@ -2,7 +2,7 @@ function [cmd, state] = map_prop_go_brake(values, settings, state, KEY)
 %MAP_PROP_GO_BRAKE  Proportional go/brake: contraction strength sets how fast the speed changes.
 %   [cmd, state] = map_prop_go_brake(values, settings, state, KEY)   (signature: see map_go_brake.m)
 %
-%   Same channels as map_go_brake (A0 = go, A1 = brake), but the bit is sent on a share of the 50 ms
+%   Same channels as map_go_brake (A2 = go, A3 = brake), but the bit is sent on a share of the 50 ms
 %   ticks equal to the control value. The STM32 changes speed by one step per tick while the bit is
 %   set, so a value of 0.5 accelerates at half rate, and 1.0 at full rate. No STM32 changes needed.
 %

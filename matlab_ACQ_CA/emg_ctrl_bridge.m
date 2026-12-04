@@ -21,7 +21,7 @@ function emg_ctrl_bridge(uno, nano, calibration, controllerName, mappingName, dr
 %
 %   Every 20 ms (CTRL_PERIOD_S): new samples -> volts -> each channel's buffer -> controller -> 0..1
 %     (Kirby's loop ran his controllers about every 20 ms, and control03b's smoothing is per call.)
-%   Every 50 ms (SEND_PERIOD_S): mapping turns [A0 A1] into the command bits -> one byte to the Nano.
+%   Every 50 ms (SEND_PERIOD_S): mapping turns [A2 A3] into the command bits -> one byte to the Nano.
 %
 %   Safety:
 %     - E-STOP button or spacebar: sends E-STOP until RESUME is clicked. LIVE mode starts stopped:
@@ -119,8 +119,8 @@ sessionErr = [];
 % Session log: raw counts in chunks (cheap to append), one cmdLog row per command sent
 rawBlocks = {};
 rawTimes = {};
-LOG_COLUMNS = {'host_s', 'ctrl_A0', 'ctrl_A1', 'level', 'level2', 'sens_A0', 'sens_A1', ...
-    'speed_A0', 'speed_A1', 'base_A0', 'base_A1', 'mapping_cmd', 'sent_byte', 'estop_latched', 'no_data'};
+LOG_COLUMNS = {'host_s', 'ctrl_ch1', 'ctrl_ch2', 'level', 'level2', 'sens_ch1', 'sens_ch2', ...
+    'speed_ch1', 'speed_ch2', 'base_ch1', 'base_ch2', 'mapping_cmd', 'sent_byte', 'estop_latched', 'no_data'};
 cmdLog = zeros(20 * 600, numel(LOG_COLUMNS));   % 10 min at 20 rows/s; doubles if a session runs longer
 flush(uno);
 % Controller and send times run on a fixed schedule (next = previous + period), so they average
@@ -268,7 +268,7 @@ try
     trial = logInfo.trial;
     stamp = char(datetime('now', 'Format', 'yyyyMMdd_HHmmss'));
     file = fullfile(logInfo.folder, sprintf('%s_T%02d_%s.mat', subject, trial, stamp));
-    raw_adc = vertcat(rawBlocks{:});        % N x 2 ADC counts (A0 A1), as received
+    raw_adc = vertcat(rawBlocks{:});        % N x 2 ADC counts (A2 A3), as received
     host_time = vertcat(rawTimes{:});       % s since session start, when each sample's chunk arrived
     if isempty(err)
         errReport = '';
@@ -296,7 +296,9 @@ hold(ui.axEmg, 'on'); grid(ui.axEmg, 'on');
 ui.emgLines = [plot(ui.axEmg, tEmg, nan(size(tEmg)), 'b'), plot(ui.axEmg, tEmg, nan(size(tEmg)), 'r')];
 ylim(ui.axEmg, [-3 3]); xlim(ui.axEmg, [tEmg(1) 0]);
 ylabel(ui.axEmg, 'EMG (V)');
-legend(ui.axEmg, 'Channel 1 (A0)', 'Channel 2 (A1)', 'Location', 'northwest');
+PIN_NAMES = {'A2', 'A3'};   % Uno pins of channel 1 and 2: emg_pins in full_2_channel_wireless_ctrl_alg.ino
+legend(ui.axEmg, sprintf('Channel 1 (%s)', PIN_NAMES{1}), sprintf('Channel 2 (%s)', PIN_NAMES{2}), ...
+    'Location', 'northwest');
 
 % Controller output (0..1) with the mapping's activation level
 ui.axCtrl = axes(ui.fig, 'Position', [0.08 0.43 0.88 0.22]);
@@ -328,7 +330,7 @@ ui.dials = gobjects(2, 3);
 ui.readouts = gobjects(2, 3);
 for ch = 1:2
     x = 0.02 + (ch-1)*0.50;
-    uicontrol(ui.fig, 'Style', 'text', 'String', sprintf('Channel %d (A%d) adjustments', ch, ch-1), ...
+    uicontrol(ui.fig, 'Style', 'text', 'String', sprintf('Channel %d (%s) adjustments', ch, PIN_NAMES{ch}), ...
         'Units', 'normalized', 'Position', [x 0.33 0.46 0.03]);
     for p = 1:3
         y = 0.28 - (p-1)*0.05;
