@@ -2,6 +2,12 @@ function emg_ctrl_bridge(uno, nano, calibration, controllerName, mappingName, dr
 %EMG_CTRL_BRIDGE  Live drive loop: Uno EMG -> Kirby's controller -> mapping -> drive byte to the Nano.
 %   emg_ctrl_bridge(uno, nano, calibration, controllerName, mappingName, dryRun)
 %   emg_ctrl_bridge(..., opts)   optional: opts.plotPeriod = seconds between redraws (default 0.1)
+%                                          opts.subject, opts.trial = names the session log (below)
+%                                          opts.logFolder = where logs go (default matlab_ACQ_CA/car_trials)
+%
+%   Session log (LOG_SESSIONS below): when the window closes (or on an error) one .mat file is saved,
+%   <subject>_T<trial>_<date_time>.mat, with the raw ADC counts, one row per command sent, the
+%   calibration and the settings. See README.md "Session logs". Not saved if stopped with Ctrl+C.
 %
 %   Normally started from run_emg_car.m, which opens the ports, calibrates and picks the controller and
 %   mapping. Runs until the drive window is closed.
@@ -43,6 +49,15 @@ USES_LEVEL2     = "map_go_left_right";   % mappings that read settings.level2; t
 SENSITIVITY_START = [1.00 1.00];   % Kirby's control03b defaults [Channel 1, Channel 2]
 SPEED_START       = [0.10 0.10];
 BASELINE_START    = [0.00 0.00];
+LOG_SESSIONS    = true;    % save each drive to car_trials/ (false = no log file)
+logInfo.subject = "S01";
+logInfo.trial = 1;
+logInfo.folder = fullfile(fileparts(mfilename('fullpath')), 'car_trials');
+if nargin >= 7
+    if isfield(opts, 'subject'),   logInfo.subject = string(opts.subject); end
+    if isfield(opts, 'trial'),     logInfo.trial = opts.trial;             end
+    if isfield(opts, 'logFolder'), logInfo.folder = opts.logFolder;       end
+end
 
 % Must match the KEY_xxx defines in stm_car_proj/Demos/full_drive_demo.c
 KEY = struct('FWD', 1, 'SLOW', 2, 'LEFT', 4, 'RIGHT', 8, 'ESTOP', 16);
@@ -100,6 +115,13 @@ nSinceRate = 0;
 noData = false;
 nSent = 0;
 maxGap = 0;
+sessionErr = [];
+% Session log: raw counts in chunks (cheap to append), one cmdLog row per command sent
+rawBlocks = {};
+rawTimes = {};
+LOG_COLUMNS = {'host_s', 'ctrl_A0', 'ctrl_A1', 'level', 'level2', 'sens_A0', 'sens_A1', ...
+    'speed_A0', 'speed_A1', 'base_A0', 'base_A1', 'mapping_cmd', 'sent_byte', 'estop_latched', 'no_data'};
+cmdLog = zeros(20 * 600, numel(LOG_COLUMNS));   % 10 min at 20 rows/s; doubles if a session runs longer
 flush(uno);
 % Controller and send times run on a fixed schedule (next = previous + period), so they average
 % exactly 20 ms / 50 ms even though each loop pass (pause) takes a few ms on Windows.
@@ -122,6 +144,10 @@ while isgraphics(fig)
             end
             k = size(counts, 1);
             if k > 0
+                if LOG_SESSIONS
+                    rawBlocks{end+1, 1} = uint16(counts); %#ok<AGROW>
+                    rawTimes{end+1, 1} = repmat(toc(tSession), k, 1); %#ok<AGROW>
+                end
                 volts = counts_to_volts(counts);
                 pending = [pending; volts]; %#ok<AGROW> emptied every 20 ms
                 emgHist = shift_in(emgHist, volts);
@@ -159,11 +185,14 @@ while isgraphics(fig)
             end
             lastSend = tNow;
             nSent = nSent + 1;
+            noData = toc(tLastData) > NO_DATA_ESTOP_S;
+            latched = getappdata(fig, 'estop');
             settings.level = ui.level.Value;
             settings.level2 = ui.level2.Value;
+            settings.stopped = latched || noData;   % only map_continuous reads this (disarms)
             [cmd, mapState] = mapFn(values, settings, mapState, KEY);
-            noData = toc(tLastData) > NO_DATA_ESTOP_S;
-            if getappdata(fig, 'estop') || noData
+            mapCmd = cmd;
+            if latched || noData
                 cmd = uint8(KEY.ESTOP);
             end
             if dryRun
@@ -172,6 +201,15 @@ while isgraphics(fig)
                 sent = bitand(uint8(cmd), uint8(31));
             end
             write(nano, sent, "uint8");
+
+            if LOG_SESSIONS
+                if nSent > size(cmdLog, 1)
+                    cmdLog = [cmdLog; zeros(size(cmdLog))]; %#ok<AGROW> doubles, rarely
+                end
+                s = read_sliders(ui);
+                cmdLog(nSent, :) = [tNow, values, settings.level, settings.level2, s.sensitivity, ...
+                    s.speed, s.baseline, double(mapCmd), double(sent), double(latched), double(noData)];
+            end
         end
 
         % (4) Samples/s
@@ -190,9 +228,19 @@ while isgraphics(fig)
         pause(0.002);
     catch err
         if isgraphics(fig)
-            rethrow(err);
+            sessionErr = err;   % rethrown below, after the E-STOP and the log
+            break
         end
     end
+end
+
+if ~isempty(sessionErr)
+    clear stopCar   % runs send_estop now, before the log is written
+    if LOG_SESSIONS
+        save_session_log(logInfo, rawBlocks, rawTimes, cmdLog(1:nSent, :), LOG_COLUMNS, calibration, ...
+            controllerName, mappingName, dryRun, toc(tSession), maxGap, sessionErr);
+    end
+    rethrow(sessionErr);
 end
 
 fprintf('Session: %.0f s, %d commands sent, longest gap between commands %.0f ms.\n', ...
@@ -200,6 +248,38 @@ fprintf('Session: %.0f s, %d commands sent, longest gap between commands %.0f ms
 if maxGap > 0.15
     warning('emg_ctrl_bridge:slow', ['Commands were up to %.0f ms apart (the STM32 stops the car after 200 ms). ' ...
         'This computer is drawing too slowly: set PLOT_PERIOD_S = 0.25 at the top of emg_ctrl_bridge.m.'], 1000*maxGap);
+end
+if LOG_SESSIONS
+    clear stopCar   % E-STOP first, so writing the file never delays it
+    save_session_log(logInfo, rawBlocks, rawTimes, cmdLog(1:nSent, :), LOG_COLUMNS, calibration, ...
+        controllerName, mappingName, dryRun, toc(tSession), maxGap, []);
+end
+end
+
+
+function save_session_log(logInfo, rawBlocks, rawTimes, cmdLog, columns, calibration, ...
+    controller, mapping, dryRun, duration_s, maxGap, err)
+% One .mat per drive. Never throws: a failed save must not hide the session's own error.
+try
+    if ~isfolder(logInfo.folder)
+        mkdir(logInfo.folder);
+    end
+    subject = regexprep(char(logInfo.subject), '[^a-zA-Z0-9_-]', '_');
+    trial = logInfo.trial;
+    stamp = char(datetime('now', 'Format', 'yyyyMMdd_HHmmss'));
+    file = fullfile(logInfo.folder, sprintf('%s_T%02d_%s.mat', subject, trial, stamp));
+    raw_adc = vertcat(rawBlocks{:});        % N x 2 ADC counts (A0 A1), as received
+    host_time = vertcat(rawTimes{:});       % s since session start, when each sample's chunk arrived
+    if isempty(err)
+        errReport = '';
+    else
+        errReport = getReport(err, 'extended', 'hyperlinks', 'off');
+    end
+    save(file, 'raw_adc', 'host_time', 'cmdLog', 'columns', 'calibration', 'controller', 'mapping', ...
+        'dryRun', 'subject', 'trial', 'duration_s', 'maxGap', 'errReport');
+    fprintf('Session log saved: %s\n', file);
+catch saveErr
+    warning('emg_ctrl_bridge:log', 'Could not save the session log (%s).', saveErr.message);
 end
 end
 
@@ -236,7 +316,8 @@ xlabel(ui.axCtrl, 'Time (s)'); ylabel(ui.axCtrl, sprintf('%s output', controller
 names = {'Sensitivity', 'Speed', 'Baseline'};
 limits = [0.50 2.50; 0.01 1.00; 0.00 0.90];
 initial = [sensStart(:) speedStart(:) baseStart(:)];
-used = struct('control01', [false false false], 'control03b', [true true true], 'control04', [true false false]);
+used = struct('control01', [false false false], 'control03b', [true true true], 'control04', [true false false], ...
+    'control03b_car', [true true true]);
 if isfield(used, controllerName)
     enabled = used.(controllerName);
 else

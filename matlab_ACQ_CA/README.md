@@ -63,17 +63,34 @@ Uno (A0, A1) --USB--> parse -> volts -> Kirby's controller (0..1 per channel) ->
 | `mappings/*.m` | Controller output → drive command (see below) | New |
 | `parse_emg_chunk.m` | Parses the Uno's serial text | Replaces his `strsplit`/`sscanf` loop |
 | `kirby_matlab_code/` | **Kirby's original code, unchanged.** The controllers are called from here | |
+| `control03b_car.m` | Partner's continuous-control controller, copied unchanged from `continuous_matlab_code/` | New |
+| `continuous_matlab_code/` | **Partner's continuous-control package, unchanged, for reference only** (see below) | |
+| `test_map_continuous.m` | Offline test of `map_continuous` and `control03b_car` (no boards needed) | New |
 | `saved_data/` | Calibration `.mat` files (not in git: they are recordings of a person) | Same format as his `saved_data` |
+| `car_trials/` | Session logs, one `.mat` per drive (not in git, same reason) | New |
+
+`continuous_matlab_code/` is not on the MATLAB path and is not used when driving. It was written for
+the old one-board setup (commands sent back to the Uno), so its `emg_car_live.m` cannot drive the
+current Uno + Nano setup, and its `run_emg_car.m` has the same name as ours. Its controller
+(`control03b_car`) and command scheme (`map_continuous`) are what run here.
 
 Calibration files are interchangeable with Kirby's: same `calibration` struct, same `.mat` format.
 
-## Controllers (Kirby's)
+## Controllers
 
 | Name | What it does | Sliders used |
 |---|---|---|
-| `control03b` (default) | Smoothed proportional: 250 ms RMS → 0 below threshold, else scaled between rest and contraction RMS → smoothed per channel | Sensitivity, Speed, Baseline |
-| `control01` | Proportional, no smoothing | none |
-| `control04` | Binary: 1 when RMS > threshold × Sensitivity | Sensitivity |
+| `control03b` (default) | Kirby's. Smoothed proportional: 250 ms RMS → 0 below threshold, else scaled between rest and contraction RMS → smoothed per channel | Sensitivity, Speed, Baseline |
+| `control01` | Kirby's. Proportional, no smoothing | none |
+| `control04` | Kirby's. Binary: 1 when RMS > threshold × Sensitivity | Sensitivity |
+| `control03b_car` | Partner's reconstruction of control03b for continuous control. Same steps, but Baseline is applied before smoothing instead of after | Sensitivity, Speed (= its alpha), Baseline |
+
+`control03b_car` notes:
+- The partner's version subtracted a measured resting DC offset. Ours doesn't, because the
+  calibration (`compute_calibration_channel.m`) doesn't either: calibration and control must use the
+  same volts. Existing saved calibrations work unchanged.
+- The partner's alpha was per 50 ms. Here it runs every 20 ms like the others, so their 0.25 per
+  50 ms ≈ Speed 0.11 (the default 0.10 is close).
 
 Not offered: `control02` and `control03`. Each keeps one memory shared by both channels, so with two
 muscles each channel corrupts the other. `control03b` is the per-channel version of `control03`.
@@ -103,13 +120,44 @@ a right turn never flicks left: relax and flex again to change direction. If str
 left turn, raise Channel 2's Speed slider. Needs `control03b` or `control01` (`control04` is on/off,
 so it can only turn right).
 
+`map_continuous` is the partner's continuous-control scheme:
+
+| | A0 only | A1 only | Both | Neither |
+|---|---|---|---|---|
+| Armed | FWD+LEFT | FWD+RIGHT | FWD (steering cancels) | FWD |
+| Not armed | E-STOP | E-STOP | E-STOP | E-STOP |
+
+- The car keeps speeding up to the STM32's speed limit and holds it there. There is no EMG brake:
+  stop with E-STOP.
+- **Hysteresis:** a channel turns on at the Activation level and off below Activation level − 0.10.
+  Set the slider to **0.25** to match the partner (on 0.25, off 0.15).
+- **Arming:** a drive starts disarmed and arms only once both channels are relaxed (at or below the
+  off level). After any E-STOP or loss of EMG data it disarms, so after RESUME the car won't move
+  until both muscles relax.
+- Works with any controller; `control03b_car` is the partner's pairing.
+
+## Session logs
+
+Each drive saves `car_trials/<SUBJECT>_T<drive #>_<date_time>.mat` when the window closes (or on an
+error; not on Ctrl+C), and prints the path. Set `SUBJECT` at the top of `run_emg_car.m`. To turn
+logging off, set `LOG_SESSIONS = false` at the top of `emg_ctrl_bridge.m`.
+
+| Variable | Contents |
+|---|---|
+| `raw_adc` | N × 2 raw ADC counts (A0, A1), every sample received |
+| `host_time` | N × 1 seconds since the drive started, when each sample's chunk arrived (not ADC time) |
+| `cmdLog`, `columns` | One row per command sent (every 50 ms): time, controller outputs, slider values, the mapping's command, the byte actually sent, E-STOP latched, no-data |
+| `calibration`, `controller`, `mapping`, `dryRun` | What the drive used |
+| `subject`, `trial`, `duration_s`, `maxGap`, `errReport` | Session info; `errReport` is empty unless the drive ended in an error |
+
 ## Swapping and adding
 
 - **Order and defaults:** edit the two lists at the top of `run_emg_car.m`. The first entry is the
   default.
   ```matlab
-  CONTROLLERS = ["control03b", "control01", "control04"];
-  MAPPINGS    = ["map_go_brake", "map_prop_go_brake", "map_steer", "map_go_right", "map_go_left_right"];
+  CONTROLLERS = ["control03b", "control01", "control04", "control03b_car"];
+  MAPPINGS    = ["map_go_brake", "map_prop_go_brake", "map_steer", "map_go_right", "map_go_left_right", ...
+                 "map_continuous"];
   ```
 - **New mapping:** copy `mappings/map_go_brake.m` to `mappings/map_mine.m`, keep the same inputs and
   outputs `[cmd, state] = map_mine(values, settings, state, KEY)`, and add `"map_mine"` to `MAPPINGS`.
@@ -139,6 +187,12 @@ synthetic EMG in real time and record every byte sent:
   - A0 burst → FWD, A1 burst → SLOW, steer mapping LEFT/RIGHT/FWD, proportional mapping in between.
   - E-STOP button, auto-stop when the Uno goes quiet, and E-STOP ×5 on close.
   - Commands about every 50 ms.
+- Continuous control and session logs (simulated Uno and Nano, R2026a):
+  - `test_map_continuous.m` passes. Kirby's three controllers give identical outputs through the
+    updated `run_controller.m`.
+  - `control03b_car` + `map_continuous`: FWD once relaxed, FWD+LEFT on an A0 burst, FWD+RIGHT on A1,
+    FWD with both. `map_go_brake` still FWD on A0, SLOW on A1.
+  - The log file's `sent_byte` column matches every byte written to the Nano. E-STOP ×5 on close.
 
 Still to do on the real hardware: calibration prompts and dialogs, slider and button feel, and
 drawing speed on your laptop.

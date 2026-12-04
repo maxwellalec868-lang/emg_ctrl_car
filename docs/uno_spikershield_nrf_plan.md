@@ -196,7 +196,8 @@ The full guide is in **`matlab_ACQ_CA/README.md`**. In short:
   3. Normalise between the user's rest and contraction RMS from calibration.
   4. Smoothing (control03b).
 - **Controllers:** Kirby's `control03b` (default), `control01` and `control04`, called unmodified from
-  `kirby_matlab_code/` every 20 ms. Each outputs 0–1 per channel.
+  `kirby_matlab_code/` every 20 ms, plus the partner's `control03b_car` (continuous control; Baseline
+  applied before smoothing). Each outputs 0–1 per channel.
 - **Mappings** turn the two outputs into the drive bits every 50 ms. Each is its own file, swappable
   from a list in `run_emg_car.m`:
   - `map_go_brake`: A0 → FWD, A1 → SLOW.
@@ -205,6 +206,9 @@ The full guide is in **`matlab_ACQ_CA/README.md`**. In short:
   - `map_go_right`: A0 → FWD (relaxed → SLOW), A1 → RIGHT (relaxed → back to centre).
   - `map_go_left_right`: A0 as above; A1 medium → LEFT, strong → RIGHT (second "Right-turn level"
     slider), latched until A1 relaxes.
+  - `map_continuous`: always FWD; A0 alone → +LEFT, A1 alone → +RIGHT, both → straight. On/off
+    hysteresis; arms only once both muscles are relaxed, and disarms (E-STOP) after any stop.
+- **Session logs:** every drive saves raw EMG and one row per command sent to `matlab_ACQ_CA/car_trials/`.
 - **Drive window:** EMG and controller plots, Kirby's sliders, an activation-level slider, and an
   **E-STOP button/spacebar** that stays stopped until RESUME. LIVE mode starts stopped.
 

@@ -18,8 +18,10 @@ function run_emg_car(unoPort, nanoPort)
 %
 %   To add or reorder controllers/mappings, edit the two lists below (first = default).
 
-CONTROLLERS = ["control03b", "control01", "control04"];              % see run_controller.m
-MAPPINGS    = ["map_go_brake", "map_prop_go_brake", "map_steer", "map_go_right", "map_go_left_right"];    % files in mappings/
+CONTROLLERS = ["control03b", "control01", "control04", "control03b_car"];    % see run_controller.m
+MAPPINGS    = ["map_go_brake", "map_prop_go_brake", "map_steer", "map_go_right", "map_go_left_right", ...
+               "map_continuous"];                                              % files in mappings/
+SUBJECT     = "S01";   % names the session logs in car_trials/ (<SUBJECT>_T<drive #>_<time>.mat)
 
 UNO_BAUD  = 250000;   % full_2_channel_wireless_ctrl_alg.ino
 NANO_BAUD = 115200;   % nrf_tx_drive.ino
@@ -53,12 +55,15 @@ calibration = calibrate_until_valid(uno);
 controller = choose('Controller', CONTROLLERS, CONTROLLERS(1));
 mapping = choose('Mapping', MAPPINGS, MAPPINGS(1));
 
+nDrives = 0;
 while true
     dryRun = ~ask_yes_no(sprintf('Drive LIVE with %s + %s? (no = dry run, only E-STOP is sent)', controller, mapping), false);
     if ~dryRun
         input('LIVE: wheels off the ground / area clear? Press Enter to continue (Ctrl+C to abort): ', 's');
     end
-    emg_ctrl_bridge(uno, nano, calibration, controller, mapping, dryRun);
+    nDrives = nDrives + 1;
+    emg_ctrl_bridge(uno, nano, calibration, controller, mapping, dryRun, ...
+        struct('subject', SUBJECT, 'trial', nDrives));
 
     fprintf('\nNext:\n  1 - Drive again (same settings)\n  2 - Change controller / mapping\n');
     fprintf('  3 - Recalibrate (new / load / revise)\n  4 - View live signals\n  5 - Quit\n');
