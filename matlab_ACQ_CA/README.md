@@ -93,6 +93,15 @@ when its controller output is above the **Activation level** slider.
 | `map_go_brake` (default) | FWD | SLOW | SLOW (brake wins) |
 | `map_prop_go_brake` | FWD on a share of ticks = output (0.5 → half-rate acceleration) | SLOW, same idea | SLOW |
 | `map_steer` | LEFT | RIGHT | FWD (no EMG brake: use E-STOP) |
+| `map_go_right` | FWD; relaxed = SLOW (no cruise) | RIGHT; relaxed = back to centre (no left turn) | FWD+RIGHT |
+| `map_go_left_right` | FWD; relaxed = SLOW (no cruise) | medium = LEFT (after 250 ms), strong = RIGHT; relaxed = back to centre | FWD + steering |
+
+`map_go_left_right` uses a second slider, **Right-turn level** (magenta dashed line; disabled for the
+other mappings). Channel 2 at or above it turns right at once; between the Activation level and the
+Right-turn level for 250 ms turns left. The direction holds until Channel 2 relaxes, so relaxing from
+a right turn never flicks left: relax and flex again to change direction. If strong flexes start a
+left turn, raise Channel 2's Speed slider. Needs `control03b` or `control01` (`control04` is on/off,
+so it can only turn right).
 
 ## Swapping and adding
 
@@ -100,7 +109,7 @@ when its controller output is above the **Activation level** slider.
   default.
   ```matlab
   CONTROLLERS = ["control03b", "control01", "control04"];
-  MAPPINGS    = ["map_go_brake", "map_prop_go_brake", "map_steer"];
+  MAPPINGS    = ["map_go_brake", "map_prop_go_brake", "map_steer", "map_go_right", "map_go_left_right"];
   ```
 - **New mapping:** copy `mappings/map_go_brake.m` to `mappings/map_mine.m`, keep the same inputs and
   outputs `[cmd, state] = map_mine(values, settings, state, KEY)`, and add `"map_mine"` to `MAPPINGS`.

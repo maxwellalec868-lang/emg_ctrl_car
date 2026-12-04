@@ -38,6 +38,8 @@ EMG_PLOT_STEP   = 4;       % plot every 4th EMG sample (1250 points per line) to
 CTRL_PLOT_S     = 10;      % controller-output history shown
 NO_DATA_ESTOP_S = 0.25;    % E-STOP if the Uno goes quiet this long
 LEVEL_START     = 0.20;    % mapping activation level (slider)
+LEVEL2_START    = 0.80;    % second level, "Right-turn level" slider (only mappings in USES_LEVEL2 below)
+USES_LEVEL2     = "map_go_left_right";   % mappings that read settings.level2; the slider is disabled for others
 SENSITIVITY_START = [1.00 1.00];   % Kirby's control03b defaults [Channel 1, Channel 2]
 SPEED_START       = [0.10 0.10];
 BASELINE_START    = [0.00 0.00];
@@ -79,8 +81,8 @@ ctrlHist = nan(nCtrl, 2);
 
 %% ---------------- Window ----------------
 emgPlotIdx = EMG_PLOT_STEP:EMG_PLOT_STEP:nEmg;
-ui = build_window(controllerName, mappingName, LEVEL_START, SENSITIVITY_START, SPEED_START, BASELINE_START, ...
-    (emgPlotIdx - nEmg) / FS, (-nCtrl+1:0) * CTRL_PERIOD_S);
+ui = build_window(controllerName, mappingName, LEVEL_START, LEVEL2_START, any(mappingName == USES_LEVEL2), ...
+    SENSITIVITY_START, SPEED_START, BASELINE_START, (emgPlotIdx - nEmg) / FS, (-nCtrl+1:0) * CTRL_PERIOD_S);
 fig = ui.fig;
 setappdata(fig, 'estop', ~dryRun);      % LIVE starts stopped: click RESUME to drive
 drawnow;                                % first (slowest) draw happens here, before any commands are timed
@@ -158,6 +160,7 @@ while isgraphics(fig)
             lastSend = tNow;
             nSent = nSent + 1;
             settings.level = ui.level.Value;
+            settings.level2 = ui.level2.Value;
             [cmd, mapState] = mapFn(values, settings, mapState, KEY);
             noData = toc(tLastData) > NO_DATA_ESTOP_S;
             if getappdata(fig, 'estop') || noData
@@ -202,7 +205,8 @@ end
 
 
 %% =====================================================================================
-function ui = build_window(controllerName, mappingName, levelStart, sensStart, speedStart, baseStart, tEmg, tCtrl)
+function ui = build_window(controllerName, mappingName, levelStart, level2Start, usesLevel2, ...
+    sensStart, speedStart, baseStart, tEmg, tCtrl)
 ui.fig = figure('Name', sprintf('EMG car: %s + %s', controllerName, mappingName), 'NumberTitle', 'off', ...
     'Position', [100 80 900 760]);
 
@@ -220,6 +224,9 @@ hold(ui.axCtrl, 'on'); grid(ui.axCtrl, 'on');
 ui.ctrlLines = [plot(ui.axCtrl, tCtrl, nan(size(tCtrl)), 'b', 'LineWidth', 1.5), ...
                 plot(ui.axCtrl, tCtrl, nan(size(tCtrl)), 'r', 'LineWidth', 1.5)];
 ui.levelLine = yline(ui.axCtrl, levelStart, 'k--', 'Activation level');
+onOff = {'off', 'on'};
+ui.levelLine2 = yline(ui.axCtrl, level2Start, 'm--', 'Right-turn level', ...
+    'LabelHorizontalAlignment', 'left', 'Visible', onOff{usesLevel2 + 1});
 ylim(ui.axCtrl, [-0.1 1.1]); xlim(ui.axCtrl, [tCtrl(1) 0]);
 xlabel(ui.axCtrl, 'Time (s)'); ylabel(ui.axCtrl, sprintf('%s output', controllerName), 'Interpreter', 'none');
 
@@ -235,7 +242,6 @@ if isfield(used, controllerName)
 else
     enabled = [true true true];
 end
-onOff = {'off', 'on'};
 estopKey = @(~, evt) key_estop(ui.fig, evt);
 ui.dials = gobjects(2, 3);
 ui.readouts = gobjects(2, 3);
@@ -260,6 +266,15 @@ ui.level = uicontrol(ui.fig, 'Style', 'slider', 'Min', 0.05, 'Max', 0.95, 'Value
     'Units', 'normalized', 'Position', [0.16 0.10 0.24 0.03], 'KeyPressFcn', estopKey);
 ui.levelReadout = uicontrol(ui.fig, 'Style', 'text', 'String', sprintf('%.2f', levelStart), ...
     'Units', 'normalized', 'Position', [0.41 0.10 0.06 0.03]);
+
+% Second level (map_go_left_right: Channel 2 at or above it = RIGHT, between the two levels = LEFT)
+uicontrol(ui.fig, 'Style', 'text', 'String', 'Right-turn level', 'Units', 'normalized', ...
+    'Position', [0.02 0.14 0.14 0.03], 'Enable', onOff{usesLevel2 + 1});
+ui.level2 = uicontrol(ui.fig, 'Style', 'slider', 'Min', 0.10, 'Max', 0.95, 'Value', level2Start, ...
+    'Units', 'normalized', 'Position', [0.16 0.14 0.24 0.03], 'Enable', onOff{usesLevel2 + 1}, ...
+    'KeyPressFcn', estopKey);
+ui.level2Readout = uicontrol(ui.fig, 'Style', 'text', 'String', sprintf('%.2f', level2Start), ...
+    'Units', 'normalized', 'Position', [0.41 0.14 0.06 0.03], 'Enable', onOff{usesLevel2 + 1});
 
 % E-STOP / RESUME
 ui.estopBtn = uicontrol(ui.fig, 'Style', 'pushbutton', 'String', 'E-STOP (space)', 'FontSize', 14, ...
@@ -289,6 +304,10 @@ if ui.levelLine.Value ~= ui.level.Value
     ui.levelLine.Value = ui.level.Value;
 end
 set_text(ui.levelReadout, sprintf('%.2f', ui.level.Value));
+if ui.levelLine2.Value ~= ui.level2.Value
+    ui.levelLine2.Value = ui.level2.Value;
+end
+set_text(ui.level2Readout, sprintf('%.2f', ui.level2.Value));
 for ch = 1:2
     for p = 1:3
         set_text(ui.readouts(ch, p), sprintf('%.2f', ui.dials(ch, p).Value));

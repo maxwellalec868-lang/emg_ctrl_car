@@ -19,7 +19,7 @@ function run_emg_car(unoPort, nanoPort)
 %   To add or reorder controllers/mappings, edit the two lists below (first = default).
 
 CONTROLLERS = ["control03b", "control01", "control04"];              % see run_controller.m
-MAPPINGS    = ["map_go_brake", "map_prop_go_brake", "map_steer"];    % files in mappings/
+MAPPINGS    = ["map_go_brake", "map_prop_go_brake", "map_steer", "map_go_right", "map_go_left_right"];    % files in mappings/
 
 UNO_BAUD  = 250000;   % full_2_channel_wireless_ctrl_alg.ino
 NANO_BAUD = 115200;   % nrf_tx_drive.ino

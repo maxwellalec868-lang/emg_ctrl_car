@@ -202,6 +202,9 @@ The full guide is in **`matlab_ACQ_CA/README.md`**. In short:
   - `map_go_brake`: A0 → FWD, A1 → SLOW.
   - `map_prop_go_brake`: the same, but how often the bit is sent ∝ contraction strength.
   - `map_steer`: A0 → LEFT, A1 → RIGHT, both → FWD.
+  - `map_go_right`: A0 → FWD (relaxed → SLOW), A1 → RIGHT (relaxed → back to centre).
+  - `map_go_left_right`: A0 as above; A1 medium → LEFT, strong → RIGHT (second "Right-turn level"
+    slider), latched until A1 relaxes.
 - **Drive window:** EMG and controller plots, Kirby's sliders, an activation-level slider, and an
   **E-STOP button/spacebar** that stays stopped until RESUME. LIVE mode starts stopped.
 
