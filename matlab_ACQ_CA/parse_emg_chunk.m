@@ -2,12 +2,12 @@ function [samples, leftover, status] = parse_emg_chunk(text)
 %PARSE_EMG_CHUNK  Parse raw serial text from full_2_channel_wireless_ctrl_alg.ino.
 %   [samples, leftover, status] = parse_emg_chunk(text)
 %
-%   The Uno sends one line per sample, "%04d %04d\r\n" (A2 A3, raw ADC counts 0..1023), plus status
+%   The Uno sends one line per sample, "%04d %04d\r\n" (A0 A1, raw ADC counts 0..1023), plus status
 %   lines starting with '#'. Serial reads arrive in arbitrary chunks, so a chunk can start or end in
 %   the middle of a line: pass the previous call's LEFTOVER in front of the new text.
 %
 %   text     : char or string, e.g. [leftover, read(emg, emg.NumBytesAvailable, "char")]
-%   samples  : N x 2 double, one row per sample, oldest first (col 1 = A2, col 2 = A3)
+%   samples  : N x 2 double, one row per sample, oldest first (col 1 = A0, col 2 = A1)
 %   leftover : incomplete last line, to prepend to the next chunk
 %   status   : cell array of '#' status lines (for printing)
 %

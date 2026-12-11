@@ -25,7 +25,7 @@ function emg_ctrl_bridge(uno, nano, calibration, controllerName, mappingName, dr
 %
 %   Every 20 ms (CTRL_PERIOD_S): new samples -> volts -> each channel's buffer -> controller -> 0..1
 %     (Kirby's loop ran his controllers about every 20 ms, and control03b's smoothing is per call.)
-%   Every 50 ms (SEND_PERIOD_S): mapping turns [A2 A3] into the command bits -> one byte to the Nano.
+%   Every 50 ms (SEND_PERIOD_S): mapping turns [A0 A1] into the command bits -> one byte to the Nano.
 %
 %   Safety:
 %     - E-STOP button or spacebar: sends E-STOP until RESUME is clicked. LIVE mode starts stopped:
@@ -288,7 +288,7 @@ try
     channels = logInfo.channels;
     stamp = char(datetime('now', 'Format', 'yyyyMMdd_HHmmss'));
     file = fullfile(logInfo.folder, sprintf('%s_T%02d_%s.mat', subject, trial, stamp));
-    raw_adc = vertcat(rawBlocks{:});        % N x 2 ADC counts (A2 A3), as received
+    raw_adc = vertcat(rawBlocks{:});        % N x 2 ADC counts (A0 A1), as received
     host_time = vertcat(rawTimes{:});       % s since session start, when each sample's chunk arrived
     if isempty(err)
         errReport = '';
@@ -316,7 +316,7 @@ hold(ui.axEmg, 'on'); grid(ui.axEmg, 'on');
 ui.emgLines = [plot(ui.axEmg, tEmg, nan(size(tEmg)), 'b'), plot(ui.axEmg, tEmg, nan(size(tEmg)), 'r')];
 ylim(ui.axEmg, [-3 3]); xlim(ui.axEmg, [tEmg(1) 0]);
 ylabel(ui.axEmg, 'EMG (V)');
-PIN_NAMES = {'A2', 'A3'};   % Uno pins of channel 1 and 2: emg_pins in full_2_channel_wireless_ctrl_alg.ino
+PIN_NAMES = {'A0', 'A1'};   % Uno pins of channel 1 and 2: emg_pins in full_2_channel_wireless_ctrl_alg.ino
 legend(ui.axEmg, sprintf('Channel 1 (%s)', PIN_NAMES{1}), sprintf('Channel 2 (%s)', PIN_NAMES{2}), ...
     'Location', 'northwest');
 

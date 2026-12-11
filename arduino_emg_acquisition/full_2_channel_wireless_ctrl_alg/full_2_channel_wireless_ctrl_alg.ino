@@ -2,7 +2,7 @@
 /*
  * full_2_channel_wireless_ctrl_alg.ino - Two-channel SpikerShield EMG acquisition for the wireless car.
  * Board: Arduino Uno with two Heart & Brain SpikerShields stacked. Channel-select jumpers:
- * top shield on A2 (channel 1), bottom shield on A3 (channel 2). To change pins, edit emg_pins below.
+ * channel 1 on A0, channel 2 on A1. To change pins, edit emg_pins below.
  * Started from spikershield-interface-three-channel.ino.
  *
  * This board only acquires. The full system:
@@ -12,10 +12,10 @@
  *
  * Why the radio isn't on this board: every Heart & Brain SpikerShield revision has an LED (no
  * resistor) from D8-D13 to GND. Those LEDs clamp the Uno's only SPI pins (D11-D13). This sketch
- * uses only A2, A3 and USB (D0/D1), so it can't conflict with anything on the shields.
+ * uses only A0, A1 and USB (D0/D1), so it can't conflict with anything on the shields.
  * See docs/uno_spikershield_nrf_plan.md.
  *
- * Output: one text line per sample, "%04d %04d\r\n" (channel 1 = A2, channel 2 = A3, e.g. "0512 0498"),
+ * Output: one text line per sample, "%04d %04d\r\n" (channel 1 = A0, channel 2 = A1, e.g. "0512 0498"),
  * at 250000 baud.
  * Lines starting with '#' are status messages, not samples: "# READY ..." at boot, then
  * "# overflow=N" once a second (N > 0 means samples were dropped because the PC fell behind).
@@ -35,9 +35,9 @@
 #define N_CHANS 2
 #define PC_MESSAGE_FORMAT "%04d %04d"
 
-// Channel order: channel 1 = A2 (top shield), channel 2 = A3 (bottom shield).
+// Channel order: channel 1 = A0, channel 2 = A1.
 // Must match the shields' channel-select jumpers. Swap the two entries to swap the channels.
-const int emg_pins[N_CHANS] = { A2, A3 };
+const int emg_pins[N_CHANS] = { A0, A1 };
 char serial_buffer[SERIAL_BUFFER_SIZE];
 
 // Timer1: 16 MHz / 8 prescaler = 2 MHz. OCR1A = 2 MHz / SAMPLING_FREQ - 1 (1999 for 1 kHz)
@@ -86,7 +86,7 @@ ISR(TIMER1_COMPA_vect) {
 void setup() {
   Serial.begin(PC_BAUD_RATE);
   delay(10);
-  Serial.println("# READY 2ch EMG (A2, A3), 1000 Hz, '%04d %04d'");
+  Serial.println("# READY 2ch EMG (A0, A1), 1000 Hz, '%04d %04d'");
   timer1_start();
 }
 

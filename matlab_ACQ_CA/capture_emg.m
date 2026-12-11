@@ -12,7 +12,7 @@ function [samples, live] = capture_emg(uno, seconds, live, instruction, stopOnCl
 %   instruction : text shown above the plot ("CONTRACT", "RELAX", ...)
 %   stopOnClose : false (default) = closing the window is an error (stops a calibration);
 %                 true = closing the window just ends the capture
-%   samples     : N x 2 volts [Channel 1 (A2), Channel 2 (A3)]
+%   samples     : N x 2 volts [Channel 1 (A0), Channel 2 (A1)]
 
 if nargin < 5
     stopOnClose = false;

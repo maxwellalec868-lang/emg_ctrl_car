@@ -1,5 +1,5 @@
 function [cmd, state] = map_steer(values, settings, state, KEY)
-%MAP_STEER  A2 = steer left, A3 = steer right, both together = go (FWD).
+%MAP_STEER  A0 = steer left, A1 = steer right, both together = go (FWD).
 %   [cmd, state] = map_steer(values, settings, state, KEY)   (signature: see map_go_brake.m)
 %
 %   Car behaviour (STM32 demo_full_PC_car_ctrl): LEFT/RIGHT held = wheels turn further, released =

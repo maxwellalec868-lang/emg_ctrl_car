@@ -139,8 +139,8 @@ end
 
 
 function channels = choose_channels()
-fprintf('\nChannels in use:\n  1 - Both (Enter)\n  2 - Channel 1 only (A2): one muscle, speed only\n');
-fprintf('  3 - Channel 2 only (A3): one muscle, speed only\n');
+fprintf('\nChannels in use:\n  1 - Both (Enter)\n  2 - Channel 1 only (A0): one muscle, speed only\n');
+fprintf('  3 - Channel 2 only (A1): one muscle, speed only\n');
 choice = input('Choose (1-3, Enter = both): ');
 options = {[1 2], 1, 2};
 if ~(isscalar(choice) && ismember(choice, 1:3))
