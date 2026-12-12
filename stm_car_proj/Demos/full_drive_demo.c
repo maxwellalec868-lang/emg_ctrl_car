@@ -64,7 +64,7 @@ extern uint32_t HAL_GetTick(void);
 #define CTRL_PERIOD_MS      50u     // control tick
 #define ACCEL_STEP          1       // W:   20 units/s -> 0..30 in 1.5 s
 #define DECEL_STEP          2       // S:   40 units/s -> 30..0 in 0.75 s
-#define STEER_STEP_DEG      1       // A/D: 20 deg/s   -> center..full lock in 0.5 s
+#define STEER_STEP_DEG      2       // A/D: 40 deg/s   -> center..full lock in 0.25 s
 #define STEER_RETURN_DEG    1       // released: back to center at 20 deg/s
 #define KEY_TIMEOUT_MS      200u    // no packet for this long -> link lost -> emergency stop
 #define DRIVE_SPEED_LIMIT   30      // starting top speed for testing (0..EMDM_SPEED_MAX = 30). Live-editable: speed_limit

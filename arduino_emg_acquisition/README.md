@@ -6,6 +6,17 @@ Arduino code for the **Arduino Nano ESP32** (ESP32-S3) side of the EMG car.
 |---|---|
 | [nrf_tx_0x45](nrf_tx_0x45/nrf_tx_0x45.ino) | Radio link test: sends `0x45` every 100 ms. STM32 side: `demo_nrf_rx_led_run()` (LD2 turns on when it's received) |
 | [nrf_tx_cmd](nrf_tx_cmd/nrf_tx_cmd.ino) | Drive commands: type `f` (FORWARD), `s` (SLOW) or `x` (STOP) in the Serial Monitor. STM32 side: `demo_emdm_radio_run()` |
+| [nrf_tx_drive](nrf_tx_drive/nrf_tx_drive.ino) | Forwards every byte from USB serial (115200) over the nRF. Used by `pc_drive.py` (keyboard) and by the EMG setup below. STM32 side: `demo_full_PC_car_ctrl()` |
+
+**EMG setup** (Uno with 2 Heart & Brain SpikerShields stacked + the Nano running `nrf_tx_drive`, both on
+USB to the laptop, no wires between them; see [docs/uno_spikershield_nrf_plan.md](../docs/uno_spikershield_nrf_plan.md)):
+
+| File | What it does |
+|---|---|
+| [full_2_channel_wireless_ctrl_alg.ino](full_2_channel_wireless_ctrl_alg/full_2_channel_wireless_ctrl_alg.ino) | **Uno:** samples A2/A3 at 1 kHz, streams `"%04d %04d"` lines over USB at 250000 baud |
+| [matlab_ACQ_CA/](../matlab_ACQ_CA/README.md) | **MATLAB:** `run_emg_car("COM_uno", "COM_nano")` calibrates the user, runs Kirby's controller, maps it to drive commands and sends them to the Nano, with a live drive window and E-STOP. See its README |
+| [usb_flow_test/](usb_flow_test/usb_flow_test.m) | **Test only, no radio:** `uno_usb_counter` (Uno) + `nano_usb_echo` (Nano) + `usb_flow_test.m` check that data flows Uno → MATLAB → Nano with no lost or corrupted bytes. Prints PASS/FAIL |
+| [spikershield-interface-three-channel](spikershield-interface-three-channel.ino) | **Uno:** original 3-channel acquisition (A0–A2) for the MATLAB live plot |
 
 ## Radio settings (must match `stm_car_proj/Demos/`)
 Address `"JOY01"`, channel 76, 250 kbps, PA LOW. Everything else uses the RF24 defaults
@@ -14,7 +25,7 @@ Address `"JOY01"`, channel 76, 250 kbps, PA LOW. Everything else uses the RF24 d
 ## Wiring
 | nRF24L01 | Nano ESP32 |
 |---|---|
-| VCC | **3V3** (never 5V/VBUS) |
+| VCC | Bare module: **3V3** (never 5V/VBUS). On an HW-200 adapter (PA+LNA module): **VBUS** (5V), the adapter regulates to 3.3V |
 | GND | GND |
 | CE | D9 |
 | CSN | D10 |
