@@ -44,7 +44,7 @@ relaxed = slow down, steering centred. Other mappings (go/brake, steering) are i
 | Steering | Hobby servo, 50 Hz PWM on PA0 (TIM2_CH1) | Ackermann steering, ±30° |
 | Chassis | Ackermann-steering RC chassis | Car body |
 | Power regulation | XL4015-type buck converter with voltage display | Step battery voltage down for the electronics |
-| Battery | TBD | Power for the car |
+| Battery | 11.1 V LiPo (3S) | Power for the car |
 
 ## Repository layout
 
