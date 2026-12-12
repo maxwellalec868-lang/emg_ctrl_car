@@ -37,16 +37,14 @@ relaxed = slow down, steering centred. Other mappings (go/brake, steering) are i
 | Electrodes | Surface electrodes on the forearm flexors | EMG pickup |
 | Host PC | Laptop running MATLAB | Calibration, control algorithm, command mapping, live plots and E-stop |
 | Radio bridge | Arduino Nano ESP32 | Relay command bytes from MATLAB (USB) to the nRF24 |
-| Radio (TX and RX) | nRF24L01+ modules (car side: PA+LNA with external antenna*) | 2.4 GHz command link, ch 76, 250 kbps |
+| Radio (TX and RX) | nRF24L01+ modules (car side: PA+LNA with external antenna) | 2.4 GHz command link, ch 76, 250 kbps |
 | Car controller | ST Nucleo-F334R8 (STM32F334R8) | Receive commands (SPI1), run 50 ms control loop and 200 ms failsafe |
 | Motor driver | Hiwonder encoder motor driver | Closed-loop speed control of the drive motors, commanded over I2C1 (PB8/PB9) |
-| Drive motors | 2x JGB37-520-type DC encoder gear motors* | Rear-wheel drive (speed capped at 30 of 30 driver units) |
+| Drive motors | 2x JGB37-520-type DC encoder gear motors | Rear-wheel drive (speed capped at 30 of 30 driver units) |
 | Steering | Hobby servo, 50 Hz PWM on PA0 (TIM2_CH1) | Ackermann steering, ±30° |
 | Chassis | Ackermann-steering RC chassis | Car body |
-| Power regulation | XL4015-type buck converter with voltage display* | Step battery voltage down for the electronics |
+| Power regulation | XL4015-type buck converter with voltage display | Step battery voltage down for the electronics |
 | Battery | TBD | Power for the car |
-
-\* Identified from photos; model to be confirmed.
 
 ## Repository layout
 
